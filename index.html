@@ -996,6 +996,8 @@ function cleanAddr(raw){
   const parts = s.split(',').map(x => x.trim()).filter(Boolean);
   while(parts.length > 2 && /област|республик|край|округ|авт\.?\s*окр/i.test(parts[0])) parts.shift();
   s = parts.join(', ');
+  s = s.replace(/карачаево-черкесская[^,]*,\s*/i, '');
+  s = s.replace(/^г\.?\s*о\.?\s+[^,]*,\s*/i, '');
   s = s.replace(/^(?:г|город)\.?\s+/i, '');
   s = s.replace(/,\s*д\.?\s*(?=\d)/gi, ', ');
   s = s.replace(/\s+/g, ' ').replace(/[\s,;:]+$/, '').trim();
@@ -1040,7 +1042,7 @@ function parseOCR(text){
   const dels = []; let acc = [], doorFlag = false, postFlag = false;
   for(let i = 0; i < region.length; i++){
     const l = region[i];
-    if(/финальн\S*\s+стоимост|забронир|смахните/i.test(l)) break;
+    if(/финальн\S*\s+стоимост|забронир|смахните|яндекс|~\s*\d+\s*мин/i.test(l)) break;
     if(/^доставки(?![а-яё])/i.test(l)) continue;
     const m = l.match(/доставить\s*[:：]?\s*(\d+)/i);
     if(m){
@@ -1057,6 +1059,11 @@ function parseOCR(text){
     } else if(/^(?:оставить\s+)?у\s*двери|^бесконтакт/i.test(l)){
       if(!acc.length && dels.length){ if(dels[dels.length - 1].type === 'paid') dels[dels.length - 1].type = 'door'; } else doorFlag = true;
     } else acc.push(l);
+  }
+  // адрес, у которого строка «ДОСТАВИТЬ» не попала в кадр: берём с одной посылкой и помечаем
+  if(acc.length){
+    const c = cleanAddr(acc.join(' '));
+    if(c.addr) dels.push({addr: c.addr, items: 1, type: postFlag ? 'post' : doorFlag ? 'door' : 'paid', note: c.note, noCount: true});
   }
   if(pay == null) res.missing.push('pay');
   if(!pa.addr) res.missing.push('pickup');
@@ -1110,7 +1117,9 @@ async function doImport(text){
   }
   pend = r.task; renderPend();
   if(S.settings.autoAdd === 'yes' && pend.pay > 0){ await addPend(); return; }
-  info.textContent = 'Найдено задание: адресов доставки ' + pend.dels.length + '. Проверь и добавь.' + (pend.pay > 0 ? '' : ' Цены не видно: впиши её ниже.');
+  info.textContent = 'Найдено задание: адресов доставки ' + pend.dels.length + '. Проверь и добавь.' +
+    (pend.pay > 0 ? '' : ' Цены не видно: впиши её ниже.') +
+    (pend.dels.some(d => d.noCount) ? ' Количество посылок не видно, поставлено 1. Если их больше, прокрути экран и повтори.' : '');
 }
 $('btnPaste').onclick = async () => {
   try{

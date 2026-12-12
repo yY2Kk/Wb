@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Курьер">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111418">
+<title>Курьер-помощник</title>
+<style>
+:root{--bg:#f2f3f5;--card:#fff;--tx:#14171a;--mut:#6b7280;--ac:#7c3aed;--ok:#16a34a;--bad:#dc2626;--bd:#e5e7eb}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#1a1d22;--tx:#eef0f3;--mut:#9aa1ab;--bd:#2a2e35}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,sans-serif;
+padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 24px)}
+h1{font-size:22px;margin:16px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);
+border-radius:10px;padding:10px;margin:4px 0 8px}
+textarea{min-height:100px}
+label{font-size:13px;color:var(--mut)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button,a.btn{display:inline-block;text-align:center;text-decoration:none;font:inherit;font-weight:600;border:0;border-radius:10px;
+padding:11px 14px;background:var(--ac);color:#fff}
+button.sec,a.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+button.sm,a.sm{padding:7px 10px;font-size:14px}
+button:disabled{opacity:.5}
+.task{padding:10px 0;border-top:1px solid var(--bd)}
+.task:first-of-type{border-top:0}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.addr{font-weight:600;word-break:break-word}
+.meta{font-size:13px;color:var(--mut);word-break:break-word}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+.g{background:var(--ok)}.r{background:var(--bad)}.n{background:var(--mut)}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px}
+.sum div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}
+.sum b{display:block;font-size:18px;color:var(--tx)}
+.step{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--bd)}
+.num{min-width:28px;height:28px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.A{background:#2563eb}.B{background:var(--ok)}
+.grow{flex:1;min-width:0}
+details summary{font-weight:600;cursor:pointer}
+.msg{font-size:13px;color:var(--mut);margin:6px 0}
+.warn{color:var(--bad)}
+.okc{color:var(--ok)}
+.run{border:2px solid var(--ac)}
+.big{width:100%;padding:15px;font-size:17px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Курьер-помощник</h1>
+<div class="sub" id="today"></div>
+
+<div id="runBox"></div>
+<div id="nearBox"></div>
+
+<div class="card" id="importCard">
+  <h2>Импорт из WB Курьер</h2>
+  <button class="big" id="btnPaste" style="margin-top:0">📋 Вставить из буфера</button>
+  <div class="msg" id="importInfo">Открой задание в WB Курьер (экран, где есть «Заберите товары по адресу» и «Доставки»), скопируй текст или запусти команду iOS.</div>
+  <div id="importPreview" hidden>
+    <div id="importList"></div>
+    <div class="row">
+      <button id="btnImportAdd">Добавить в список</button>
+      <button class="sec" id="btnImportCancel">Отмена</button>
+    </div>
+  </div>
+  <details style="margin-top:10px">
+    <summary>Распознанный текст</summary>
+    <textarea id="importText" placeholder="Сюда попадает текст с экрана. Можно вставить вручную."></textarea>
+    <button class="sec" id="btnParse" style="width:100%">Распознать заново</button>
+  </details>
+  <details style="margin-top:10px">
+    <summary>Как настроить в одно нажатие</summary>
+    <div class="msg">
+      1. Приложение «Команды» → новая команда.<br>
+      2. Действия по порядку: «Сделать снимок экрана» → «Извлечь текст из изображения» → «Закодировать» (тип: URL) → «Открыть URL».<br>
+      3. В «Открыть URL» собери адрес: сначала строка ниже, затем результат кодирования.<br>
+      4. Настройки → Кнопка действия → Команда, выбери эту команду.<br>
+      Срок бонуса считается от момента, когда задание добавлено в приложение, поэтому добавляй его прямо перед тем, как смахнёшь «Забронировать». Если добавил заранее, нажми «🕒 бронь» у задания и укажи, сколько минут назад забронировал.<br>
+      Если список доставок не влез на экран, прокрути и запусти команду ещё раз: адреса допишутся к тому же заданию.<br>
+      Без шага «Закодировать»: «Скопировать в буфер» → «Открыть URL» с адресом ниже, где вместо #t= стоит #paste.
+    </div>
+    <input id="shortcutUrl" readonly>
+  </details>
+</div>
+
+<div class="card">
+  <h2>Где ты сейчас</h2>
+  <div class="row">
+    <input id="startAddr" placeholder="Адрес или «широта, долгота»">
+    <button class="sec" id="btnGeo" style="flex:0 0 auto">📍</button>
+  </div>
+  <div class="msg" id="startInfo"></div>
+</div>
+
+<div class="card">
+  <h2>Добавить задание вручную</h2>
+  <label>Пункт А: где забрать (ПВЗ)</label>
+  <input id="addrA" list="pvz" placeholder="Адрес ПВЗ">
+  <datalist id="pvz"></datalist>
+  <label>Пункт Б: куда доставить (несколько адресов через « | »)</label>
+  <input id="addrB" placeholder="Красноармейская 41 | Горького 12">
+  <label>Оплата за задание, ₽</label>
+  <input id="pay" type="number" inputmode="decimal" placeholder="62.9">
+  <label>Тип заказа</label>
+  <select id="taskType">
+    <option value="door">🚪 Оставить у двери (уже оплачен)</option>
+    <option value="paid" selected>📷 Оплачен: передать и сфотографировать дверь</option>
+    <option value="post">💳 Постоплата: принять оплату</option>
+  </select>
+  <button id="btnAdd" style="width:100%">Добавить</button>
+  <div class="msg">Бонус за скорость ставится по умолчанию из настроек. Если адрес в другом населённом пункте, начни его с «!».</div>
+  <details style="margin-top:10px">
+    <summary>Добавить списком</summary>
+    <div class="msg">По строке на задание: <b>А ; Б1 | Б2 ; оплата ; тип</b> (тип необязателен: дверь, оплачен, пост)</div>
+    <textarea id="bulk" placeholder="Кооперативная 17 ; Красноармейская 41 | Горького 12 ; 62,9 ; пост"></textarea>
+    <button class="sec" id="btnBulk" style="width:100%">Добавить все</button>
+  </details>
+  <div class="msg" id="addInfo"></div>
+</div>
+
+<div class="card">
+  <h2>Задания <span id="cnt" class="meta"></span></h2>
+  <div id="list"></div>
+  <button class="sec sm" id="btnClear" style="margin-top:8px">Очистить всё</button>
+</div>
+
+<div class="card">
+  <button id="btnCalc" style="width:100%">Построить лучший маршрут</button>
+  <div id="result"></div>
+</div>
+
+<div class="card" id="codesCard">
+  <h2>Домофоны <span id="codeCnt" class="meta"></span></h2>
+  <input id="codeSearch" placeholder="Поиск по адресу или коду">
+  <div id="codeList"></div>
+  <details style="margin-top:10px">
+    <summary>Добавить код</summary>
+    <label>Адрес дома</label>
+    <input id="codeAddr" list="bAddrs" placeholder="ул. Ленина 5">
+    <datalist id="bAddrs"></datalist>
+    <label>Код</label>
+    <input id="codeVal" placeholder="Например, К1234 или 2 подъезд: 5678">
+    <label>Примечание</label>
+    <input id="codeNote" placeholder="Необязательно: этаж, как найти подъезд">
+    <button id="btnCodeAdd" style="width:100%">Сохранить</button>
+  </details>
+  <details style="margin-top:10px">
+    <summary>Копия кодов</summary>
+    <div class="msg">Коды хранятся только в этом браузере. Если очистишь данные Safari, они пропадут, поэтому сохрани копию.</div>
+    <button class="sec" id="btnCodeExport" style="width:100%">Скопировать копию</button>
+    <textarea id="codeBackup" placeholder="Сюда вставь копию, чтобы загрузить коды обратно"></textarea>
+    <button class="sec" id="btnCodeImport" style="width:100%">Загрузить из копии</button>
+  </details>
+  <div class="msg" id="codeInfo"></div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Настройки</summary>
+    <div style="margin-top:10px">
+      <label>Город по умолчанию</label>
+      <input id="s_city">
+      <div class="row">
+        <div><label>Расход, л/100 км</label><input id="s_cons" type="number" step="0.1" inputmode="decimal"></div>
+        <div><label>Бензин, ₽/л</label><input id="s_fuelPrice" type="number" step="0.1" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>Износ авто, ₽/км</label><input id="s_wear" type="number" step="0.5" inputmode="decimal"></div>
+        <div><label>Поправка на пробки</label><input id="s_traffic" type="number" step="0.05" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>Бонус за скорость, ₽</label><input id="s_defBonus" type="number" inputmode="decimal"></div>
+        <div><label>Лимит бонуса: одиночный, мин</label><input id="s_limitSolo" type="number" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>Лимит бонуса: большой, мин</label><input id="s_limitBig" type="number" inputmode="decimal"></div>
+        <div><label>Доп. мин на каждую посылку</label><input id="s_perItem" type="number" step="0.1" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>На пункте А, мин</label><input id="s_stopA" type="number" inputmode="decimal"></div>
+        <div><label>У двери, мин</label><input id="s_stopDoor" type="number" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>Оплачен: фото, мин</label><input id="s_stopPaid" type="number" inputmode="decimal"></div>
+        <div><label>Постоплата, мин</label><input id="s_stopPost" type="number" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>Макс. заданий в машине</label><input id="s_cap" type="number" inputmode="numeric"></div>
+        <div><label>Лимит выезда, часов</label><input id="s_maxHours" type="number" step="0.5" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>Цель, ₽/км</label><input id="s_minKm" type="number" inputmode="decimal"></div>
+        <div><label>Цель, ₽/час</label><input id="s_minHour" type="number" inputmode="decimal"></div>
+      </div>
+      <label>Режим подбора</label>
+      <select id="s_mode">
+        <option value="rate">Максимум ₽ в час</option>
+        <option value="profit">Максимум прибыли за выезд</option>
+      </select>
+      <div class="row">
+        <div><label>Запасная скорость, км/ч</label><input id="s_speed" type="number" inputmode="decimal"></div>
+        <div><label>Запасная поправка на дороги</label><input id="s_detour" type="number" step="0.05" inputmode="decimal"></div>
+      </div>
+      <label>Ключ 2ГИС API (необязательно, но адреса находятся точнее)</label>
+      <input id="s_key" placeholder="Без ключа поиск идёт через OpenStreetMap">
+      <label>Добавлять распознанное сразу, без проверки</label>
+      <select id="s_autoAdd">
+        <option value="no">Нет, сначала показать</option>
+        <option value="yes">Да</option>
+      </select>
+      <label>Сразу строить маршрут после добавления заданий</label>
+      <select id="s_autoCalc">
+        <option value="yes">Да</option>
+        <option value="no">Нет</option>
+      </select>
+      <div class="msg" id="costKm"></div>
+    </div>
+  </details>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DEF = {city:'Черкесск', cons:9, fuelPrice:60, wear:3, traffic:1.2, speed:30, detour:1.4,
+             stopA:5, stopPost:8, stopPaid:4, stopDoor:2, perItem:0.3, cap:6, minKm:25, minHour:400,
+             mode:'rate', maxHours:3, key:'', defBonus:30, limitSolo:40, limitBig:90, autoAdd:'no', autoCalc:'yes'};
+const NMAX = 16;      // сколько точек (забрать и доставить) разбирает перебор
+const MAXPTS = 60;    // сколько точек учитывается в матрице расстояний
+let S = {settings:{...DEF}, start:null, tasks:[], cache:{}, places:[], run:null, done:[], codes:[]};
+let solo = {};        // оценка каждого задания по отдельности (после расчёта)
+let manualStart = false; // true, если старт введён адресом: тогда GPS его не перезаписывает
+
+/* ---------- хранилище ----------
+   Задание: {id, order, pay, bonus, limit?, picked?,
+             a:{addr,lat,lon,hours:[минуты открытия, закрытия]|null},
+             dels:[{addr,lat,lon,items,type,note,done?}]}
+   Одно задание = один ПВЗ + один или несколько адресов доставки (как в WB Курьер). */
+function migrate(t){
+  if(!t.dels){
+    const b = t.b || {};
+    t.dels = [{addr: b.addr || '', lat: b.lat == null ? null : b.lat, lon: b.lon == null ? null : b.lon,
+               items: 1, type: t.type || 'paid', note: ''}];
+    delete t.b; delete t.type;
+  }
+  if(t.bonus == null) t.bonus = 0;
+  if(t.order === undefined) t.order = null;
+  if(t.bookedAt === undefined) t.bookedAt = null;
+  return t;
+}
+function save(){ try{ localStorage.setItem('courier_v2', JSON.stringify(S)); }catch(e){} }
+function load(){
+  try{
+    const raw = localStorage.getItem('courier_v2'); if(!raw) return;
+    const o = JSON.parse(raw);
+    S = {settings:{...DEF, ...o.settings}, start:o.start||null, tasks:(o.tasks||[]).map(migrate), cache:o.cache||{},
+         places:o.places||[], run:null, done:o.done||[], codes:o.codes||[]};
+    // старый формат поездки несовместим с новым: просто начинаем заново
+    if(o.run && o.run.stops && o.run.stops.every(s => s.delIdx !== undefined)) S.run = o.run;
+  }catch(e){}
+}
+
+/* ---------- утилиты ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rub = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const fmtMin = m => m >= 60 ? Math.floor(m / 60) + ' ч ' + Math.round(m % 60) + ' мин' : Math.round(m) + ' мин';
+const fmtHM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
+const fmtClock = d => d.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+const fuelPerKm = () => S.settings.cons * S.settings.fuelPrice / 100 + S.settings.wear;
+const TYPE_LABEL = {door: '🚪 у двери', paid: '📷 оплачен', post: '💳 постоплата'};
+const typeFromWord = w => /пост/i.test(w) ? 'post' : /двер/i.test(w) ? 'door' : 'paid';
+const itemsOf = t => t.dels.reduce((s, d) => s + (d.items || 1), 0);
+const limitOf = t => t.limit || ((t.dels.length > 1 || itemsOf(t) > 1) ? S.settings.limitBig : S.settings.limitSolo);
+// сколько минут прошло с брони (по умолчанию бронь = момент добавления задания в приложение)
+const ageMin = t => t.bookedAt ? Math.max(0, (Date.now() - t.bookedAt) / 60000) : 0;
+function bookMeta(t){
+  const left = limitOf(t) - ageMin(t);
+  return 'Бронь ' + Math.round(ageMin(t)) + ' мин назад · ' +
+    (left > 0 ? 'до конца срока бонуса ' + Math.floor(left) + ' мин' : '<span class="warn">срок бонуса вышел</span>');
+}
+function bonusHtml(b){
+  const cls = b.ok ? 'okc' : 'warn', fin = Math.round(b.fin), rest = Math.round(b.limit);
+  let txt;
+  if(b.limit <= 0) txt = '⚠ Бонус ' + rub(b.bonus) + ': срок уже вышел';
+  else if(b.ok) txt = '✅ Бонус ' + rub(b.bonus) + ': успеваешь (доставка через ' + fin + ' мин, до конца срока ' + rest + ' мин)';
+  else txt = '⚠ Бонус ' + rub(b.bonus) + ': не успеть (доставка через ' + fin + ' мин, до конца срока ' + rest + ' мин)';
+  return '<div class="meta ' + cls + '">' + txt + '</div>';
+}
+function hav(a, b){
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/* ---------- геокодинг ---------- */
+let lastNom = 0;
+async function geocode(raw){
+  let q = (raw || '').trim(); if(!q) return null;
+  const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if(m) return {lat:+m[1], lon:+m[2]};
+  let useCity = true;
+  if(q[0] === '!'){ useCity = false; q = q.slice(1).trim(); }
+  const city = S.settings.city;
+  const full = (useCity && city && !q.toLowerCase().includes(city.toLowerCase())) ? q + ', ' + city : q;
+  if(S.cache[full]) return S.cache[full];
+  let g = null;
+  if(S.settings.key){
+    try{
+      const u = 'https://catalog.api.2gis.com/3.0/items/geocode?q=' + encodeURIComponent(full) +
+                '&fields=items.point&key=' + encodeURIComponent(S.settings.key);
+      const j = await (await fetch(u)).json();
+      const p = j && j.result && j.result.items && j.result.items[0] && j.result.items[0].point;
+      if(p) g = {lat:p.lat, lon:p.lon};
+    }catch(e){}
+  }
+  if(!g){
+    try{
+      const wait = 1100 - (Date.now() - lastNom); if(wait > 0) await sleep(wait);
+      lastNom = Date.now();
+      const u = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ru&accept-language=ru&q=' + encodeURIComponent(full);
+      const j = await (await fetch(u)).json();
+      if(j[0]) g = {lat:+j[0].lat, lon:+j[0].lon};
+    }catch(e){}
+  }
+  if(g){ S.cache[full] = g; save(); }
+  return g;
+}
+
+/* ---------- матрица расстояний по дорогам ----------
+   Единственное место, где берутся расстояния. Чтобы заменить сервис (например, на 2ГИС),
+   достаточно переписать эту функцию: она должна вернуть {dist[i][j] в км, dur[i][j] в минутах, road:true/false}. */
+async function getMatrix(pts){
+  const n = pts.length, st = S.settings;
+  const fb = (i, j) => {
+    const d = hav(pts[i], pts[j]) * st.detour;
+    return {d, t: d / st.speed * 60};
+  };
+  const dist = [], dur = [];
+  let road = false, j = null;
+  try{
+    const coords = pts.map(p => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
+    const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 20000);
+    const r = await fetch('https://router.project-osrm.org/table/v1/driving/' + coords + '?annotations=distance,duration', {signal: ctrl.signal});
+    clearTimeout(to);
+    j = await r.json();
+    if(j.code === 'Ok' && j.durations) road = true;
+  }catch(e){ j = null; }
+  for(let a = 0; a < n; a++){
+    dist.push([]); dur.push([]);
+    for(let b = 0; b < n; b++){
+      let d = null, t = null;
+      if(road){
+        if(j.distances && j.distances[a][b] != null) d = j.distances[a][b] / 1000;
+        if(j.durations[a][b] != null) t = j.durations[a][b] / 60 * st.traffic;
+      }
+      if(d == null || t == null){
+        const f = fb(a, b);
+        if(d == null) d = f.d;
+        if(t == null) t = f.t;
+      }
+      dist[a].push(d); dur[a].push(t);
+    }
+  }
+  return {dist, dur, road};
+}
+
+/* ---------- ссылки 2ГИС ---------- */
+const dgisNav = p => 'dgis://2gis.ru/routeSearch/rsType/car/to/' + p.lon + ',' + p.lat + '/go';
+const dgisWeb = p => 'https://2gis.ru/routeSearch/rsType/car/to/' + p.lon + ',' + p.lat;
+const dgisPoint = p => 'https://2gis.ru/?m=' + p.lon + ',' + p.lat + '/17';
+
+/* ---------- задания ---------- */
+const keyOfDel = d => (d.addr + '|' + (d.note || '')).toLowerCase();
+async function addTask(tk){
+  if(!tk || !tk.a || !tk.a.addr || !tk.dels || !tk.dels.length) return null;
+  const pre = tk.full ? '!' : '';
+  if(tk.order){
+    // тот же номер заказа: не дублируем, а дописываем недостающие адреса доставки
+    const ex = S.tasks.find(t => t.order === tk.order);
+    if(ex){
+      let added = 0, okB = true;
+      for(const d of tk.dels){
+        if(ex.dels.some(x => keyOfDel(x) === keyOfDel(d))) continue;
+        const g = await geocode(pre + d.addr); if(!g) okB = false;
+        ex.dels.push({addr: d.addr, lat: g ? g.lat : null, lon: g ? g.lon : null, items: d.items || 1, type: d.type || 'paid', note: d.note || ''});
+        added++;
+      }
+      if(added) save();
+      return {dup: true, added, okA: true, okB};
+    }
+  } else if(S.tasks.some(t => !t.order && t.a.addr === tk.a.addr && t.pay === tk.pay &&
+            t.dels.map(d => d.addr).join('|') === tk.dels.map(d => d.addr).join('|'))){
+    return {dup: true, added: 0, okA: true, okB: true};
+  }
+  if(!(tk.pay > 0)) return null;
+  const ga = await geocode(pre + tk.a.addr);
+  let okB = true; const dels = [];
+  for(const d of tk.dels){
+    const g = await geocode(pre + d.addr); if(!g) okB = false;
+    dels.push({addr: d.addr, lat: g ? g.lat : null, lon: g ? g.lon : null, items: d.items || 1, type: d.type || 'paid', note: d.note || ''});
+  }
+  S.tasks.push({id: Date.now() + Math.random(), order: tk.order || null, pay: tk.pay, bonus: tk.bonus || 0, bookedAt: Date.now(),
+    a: {addr: tk.a.addr, lat: ga ? ga.lat : null, lon: ga ? ga.lon : null, hours: tk.a.hours || null}, dels});
+  if(!S.places.includes(tk.a.addr)){ S.places.unshift(tk.a.addr); S.places = S.places.slice(0, 40); }
+  save();
+  return {okA: !!ga, okB};
+}
+function parseBulk(text){
+  const out = [];
+  for(const line of text.split('\n')){
+    const p = line.split(/\s*[;\t]\s*/).map(x => x.trim()).filter(Boolean);
+    if(p.length < 3) continue;
+    const type = (p.length >= 4 && /[а-яё]/i.test(p[3])) ? typeFromWord(p[3]) : 'paid';
+    const pay = parseFloat(p[2].replace(/[^\d.,]/g, '').replace(',', '.'));
+    const dels = p[1].split('|').map(x => x.trim()).filter(Boolean).map(a => ({addr: a, items: 1, type}));
+    if(pay > 0 && dels.length) out.push({order: null, pay, bonus: S.settings.defBonus, a: {addr: p[0]}, dels, full: false});
+  }
+  return out;
+}
+
+/* ---------- подбор цепочки ----------
+   Точки: «забрать» (А) для каждого задания и «доставить» (Б) для каждого адреса. Состояние перебора:
+   какие точки уже пройдены и где ты сейчас. Условия: Б только после своего А; одновременно в машине
+   не больше cap заданий. Цена пути = топливо + время по цене твоего часа минус бонусы за скорость,
+   которые успеваешь получить (задание полностью доставлено в пределах лимита от начала поездки).
+   Время на точках: ПВЗ один раз при подряд идущих забираниях, у клиента по типу заказа, плюс время на посылки. */
+function solve(items, M, st){
+  const T = items.length, fuel = fuelPerKm(), tv = st.minHour / 60, maxMin = st.maxHours * 60, cap = st.cap;
+  const nodes = [], pickBit = [], delMask = [], taskMask = [], tot = [], lim = [], bon0 = [];
+  items.forEach((it, i) => {
+    const t = it.t; pickBit.push(-1); delMask.push(0);
+    tot.push(itemsOf(t)); lim.push(limitOf(t) - ageMin(t)); bon0.push(t.bonus || 0); // lim: сколько минут срока бонуса осталось от сейчас
+    if(it.ia >= 0){ pickBit[i] = nodes.length; nodes.push({task: i, kind: 0, mi: it.ia, lat: t.a.lat, lon: t.a.lon}); }
+    it.rem.forEach((dj, r) => {
+      delMask[i] |= 1 << nodes.length;
+      const d = t.dels[dj];
+      nodes.push({task: i, kind: 1, mi: it.ibs[r], del: dj, lat: d.lat, lon: d.lon});
+    });
+    taskMask.push(delMask[i] | (pickBit[i] >= 0 ? (1 << pickBit[i]) : 0));
+  });
+  const N = nodes.length;
+  if(N === 0 || N > NMAX) return null;
+
+  // группы: один и тот же ПВЗ (до 60 м) и один и тот же дом (до 30 м)
+  const grp = nodes.map((nd, k) => k);
+  for(let k = 0; k < N; k++) if(nodes[k].kind === 0)
+    for(let l = 0; l < k; l++) if(nodes[l].kind === 0 && hav(nodes[l], nodes[k]) < 0.06){ grp[k] = grp[l]; break; }
+  const nearB = (a, b) => nodes[a].kind === 1 && nodes[b].kind === 1 && hav(nodes[a], nodes[b]) < 0.03;
+  const baseOf = d => d.type === 'door' ? st.stopDoor : d.type === 'post' ? st.stopPost : st.stopPaid;
+  // svc[last + 1][k]: сколько минут уходит на точке k, если до неё была точка last (-1 это старт)
+  const svc = [];
+  for(let l = -1; l < N; l++){
+    const row = new Float64Array(N);
+    for(let k = 0; k < N; k++){
+      const nd = nodes[k], t = items[nd.task].t;
+      if(nd.kind === 0){
+        const same = l >= 0 && nodes[l].kind === 0 && grp[l] === grp[k];
+        row[k] = (same ? 0 : st.stopA) + tot[nd.task] * st.perItem;
+      } else {
+        const d = t.dels[nd.del];
+        row[k] = (l >= 0 && nearB(l, k) ? baseOf(d) * 0.5 : baseOf(d)) + Math.max(0, (d.items || 1) - 1) * st.perItem;
+      }
+    }
+    svc.push(row);
+  }
+  const openCount = mask => {
+    let open = 0;
+    for(let i = 0; i < T; i++){
+      const picked = pickBit[i] < 0 || ((mask >> pickBit[i]) & 1);
+      if(picked && (mask & delMask[i]) !== delMask[i]) open++;
+    }
+    return open;
+  };
+
+  const NS = 1 << N;
+  const cost = new Float64Array(NS * N).fill(Infinity);
+  const dst = new Float32Array(NS * N), tmv = new Float32Array(NS * N), bon = new Float32Array(NS * N);
+  const par = new Int32Array(NS * N).fill(-1);
+  // первый шаг из точки старта
+  for(let k = 0; k < N; k++){
+    const nd = nodes[k];
+    if(nd.kind === 1 && pickBit[nd.task] >= 0) continue; // доставить можно только забрав
+    const d0 = M.dist[0][nd.mi], fin = M.dur[0][nd.mi] + svc[0][k];
+    if(fin > maxMin) continue;
+    const nm = 1 << k;
+    let b = 0;
+    if(nd.kind === 1 && (nm & delMask[nd.task]) === delMask[nd.task] && bon0[nd.task] > 0 && fin <= lim[nd.task]) b = bon0[nd.task];
+    const j = nm * N + k;
+    cost[j] = d0 * fuel + fin * tv - b; dst[j] = d0; tmv[j] = fin; bon[j] = b; par[j] = -2;
+  }
+  for(let mask = 1; mask < NS; mask++){
+    const open = openCount(mask);
+    for(let last = 0; last < N; last++){
+      if(!((mask >> last) & 1)) continue;
+      const idx = mask * N + last, cur = cost[idx]; if(cur === Infinity) continue;
+      const dB = dst[idx], tB = tmv[idx], bB = bon[idx], from = nodes[last].mi, row = svc[last + 1];
+      for(let k = 0; k < N; k++){
+        if((mask >> k) & 1) continue;
+        const nd = nodes[k];
+        if(nd.kind === 0){ if(open >= cap) continue; }
+        else if(pickBit[nd.task] >= 0 && !((mask >> pickBit[nd.task]) & 1)) continue;
+        const dd = M.dist[from][nd.mi], fin = tB + M.dur[from][nd.mi] + row[k];
+        if(fin > maxMin) continue;
+        const nm = mask | (1 << k);
+        let bn = bB;
+        if(nd.kind === 1 && (nm & delMask[nd.task]) === delMask[nd.task] && bon0[nd.task] > 0 && fin <= lim[nd.task]) bn += bon0[nd.task];
+        const c = cur + dd * fuel + (fin - tB) * tv - (bn - bB);
+        const j = nm * N + k;
+        if(c < cost[j]){ cost[j] = c; dst[j] = dB + dd; tmv[j] = fin; bon[j] = bn; par[j] = idx; }
+      }
+    }
+  }
+  // лучший законченный набор: каждое задание либо не тронуто, либо пройдено целиком
+  let best = null;
+  for(let mask = 1; mask < NS; mask++){
+    let ok = true, pay = 0, tasksN = 0, delN = 0;
+    for(let i = 0; i < T; i++){
+      const m = mask & taskMask[i];
+      if(m === 0) continue;
+      if(m !== taskMask[i]){ ok = false; break; }
+      pay += items[i].t.pay; tasksN++;
+    }
+    if(!ok) continue;
+    for(let k = 0; k < N; k++) if(((mask >> k) & 1) && nodes[k].kind === 1) delN++;
+    for(let last = 0; last < N; last++){
+      if(!((mask >> last) & 1)) continue;
+      const idx = mask * N + last; if(cost[idx] === Infinity) continue;
+      const dist = dst[idx], minutes = tmv[idx], bonus = bon[idx];
+      const profit = pay + bonus - dist * fuel, rate = profit / Math.max(minutes, 1) * 60;
+      const score = st.mode === 'profit' ? profit : rate;
+      if(!best || score > best.score) best = {idx, score, dist, minutes, pay, bonus, profit, rate, tasksN, delN};
+    }
+  }
+  if(!best) return null;
+  // восстановление порядка и подробный разбор по шагам
+  const order = []; let ix = best.idx;
+  while(ix >= 0){ order.push(ix % N); ix = par[ix]; }
+  order.reverse();
+  const steps = []; let mask = 0, last = -1, tcur = 0;
+  order.forEach(k => {
+    const nd = nodes[k], fromMi = last < 0 ? 0 : nodes[last].mi;
+    const leg = M.dist[fromMi][nd.mi], lt = M.dur[fromMi][nd.mi];
+    const arrive = tcur + lt, s = svc[last + 1][k], fin = arrive + s;
+    mask |= 1 << k;
+    let bonusInfo = null;
+    if(nd.kind === 1 && (mask & delMask[nd.task]) === delMask[nd.task] && bon0[nd.task] > 0)
+      bonusInfo = {ok: fin <= lim[nd.task], fin, limit: lim[nd.task], bonus: bon0[nd.task]};
+    steps.push({nd, leg, lt, arrive, service: s, fin, bonusInfo, open: openCount(mask)});
+    tcur = fin; last = k;
+  });
+  best.steps = steps;
+  return best;
+}
+
+/* ---------- расчёт ---------- */
+async function calc(){
+  const el = $('result'), st = S.settings;
+  if(!manualStart && !S.run){ el.innerHTML = '<div class="msg">Определяю, где ты…</div>'; await locateNow(); }
+  if(!S.start){ el.innerHTML = '<div class="msg warn">Сначала задай, где ты сейчас.</div>'; return; }
+  const live = S.tasks.filter(t => {
+    const rem = t.dels.filter(d => !d.done);
+    return rem.length && (t.picked || t.a.lat != null) && rem.every(d => d.lat != null);
+  });
+  if(!live.length){ el.innerHTML = '<div class="msg warn">Нет заданий с найденными адресами.</div>'; return; }
+  el.innerHTML = '<div class="msg">Считаю расстояния по дорогам…</div>';
+  $('btnCalc').disabled = true;
+  try{
+    const pts = [S.start], items = []; let cut = 0;
+    for(const t of live){
+      const rem = []; t.dels.forEach((d, j) => { if(!d.done) rem.push(j); });
+      if(pts.length + (t.picked ? 0 : 1) + rem.length > MAXPTS){ cut++; continue; }
+      let ia = -1; if(!t.picked){ ia = pts.length; pts.push(t.a); }
+      const ibs = rem.map(j => { pts.push(t.dels[j]); return pts.length - 1; });
+      items.push({t, ia, rem, ibs});
+    }
+    const M = await getMatrix(pts);
+    const soloSt = {...st, cap: 99, maxHours: 99};
+    solo = {};
+    items.forEach(it => {
+      const r = solve([it], M, soloSt); it.solo = r;
+      solo[it.t.id] = r ? {km: r.dist, min: r.minutes, profit: r.profit, rate: r.rate,
+        perKm: (it.t.pay + r.bonus) / Math.max(r.dist, 0.5), bonus: r.bonus} : null;
+    });
+    const ranked = items.filter(it => it.solo).sort((x, y) => {
+      const px = x.ia < 0 ? 1 : 0, py = y.ia < 0 ? 1 : 0;       // уже забранные идут первыми
+      return py - px || y.solo.rate - x.solo.rate;
+    });
+    const chosen = []; let cnt = 0;
+    for(const it of ranked){
+      const n = (it.ia >= 0 ? 1 : 0) + it.rem.length;
+      if(cnt + n <= NMAX){ chosen.push(it); cnt += n; }
+    }
+    let note = '';
+    if(chosen.length < live.length) note = 'Заданий много: в подбор взяты ' + chosen.length + ' лучших по отдельности.';
+    if(cut) note += ' Часть заданий не поместилась в расчёт расстояний.';
+    const best = solve(chosen, M, st);
+    render();
+    renderResult(best, chosen, M.road, note, live.length);
+  }catch(e){
+    el.innerHTML = '<div class="msg warn">Ошибка расчёта: ' + esc(e.message || e) + '</div>';
+  }
+  $('btnCalc').disabled = false;
+}
+
+/* ---------- отрисовка ---------- */
+function renderToday(){
+  const d = new Date().toDateString();
+  const arr = S.done.filter(x => new Date(x.ts).toDateString() === d);
+  $('today').textContent = arr.length ? 'Сегодня выполнено заданий: ' + arr.length + ' на ' + rub(arr.reduce((s, x) => s + x.pay, 0)) : 'Считает выгоду и строит цепочки заданий. Брать задания ты будешь сам в приложении WB.';
+}
+function codeLine(d, tid, j){
+  const cs = codesFor(d.addr);
+  if(cs.length) return '<div class="meta">🔑 ' + codeHtml(cs) + '</div>';
+  return '<div style="margin:2px 0 4px"><button class="sec sm" data-code="' + tid + ':' + j + '">🔑 Добавить код домофона</button></div>';
+}
+function renderList(){
+  const st = S.settings;
+  $('cnt').textContent = S.tasks.length ? '(' + S.tasks.length + ')' : '';
+  $('list').innerHTML = S.tasks.length ? S.tasks.map(t => {
+    const sl = solo[t.id];
+    let badge = '<span class="pill n">—</span>', meta = '';
+    const bad = [];
+    if(t.a.lat == null && !t.picked) bad.push('A');
+    t.dels.forEach((d, j) => { if(!d.done && d.lat == null) bad.push('B' + j); });
+    if(bad.length) meta = '<span class="warn">Не найден адрес</span>';
+    else if(sl){
+      const good = sl.perKm >= st.minKm && sl.rate >= st.minHour;
+      badge = '<span class="pill ' + (good ? 'g' : 'r') + '">' + Math.round(sl.perKm) + ' ₽/км</span>';
+      meta = 'одно: ' + sl.km.toFixed(1) + ' км, ' + fmtMin(sl.min) + ', ' + rub(sl.rate) + '/час' +
+             (t.bonus > 0 ? (sl.bonus > 0 ? ', бонус успеваешь' : ', <span class="warn">бонус не успеть</span>') : '');
+    } else meta = 'нажми «Построить маршрут» для оценки';
+    const hrs = t.a.hours ? ' <span class="meta">(' + fmtHM(t.a.hours[0]) + '–' + fmtHM(t.a.hours[1]) + ')</span>' : '';
+    const delsHtml = t.dels.map((d, j) =>
+      '<div class="addr" style="margin-top:4px">🏠 ' + esc(d.addr) + (d.items > 1 ? ' ×' + d.items : '') + (d.done ? ' ✔' : '') + '</div>' +
+      '<div class="meta">' + TYPE_LABEL[d.type || 'paid'] + (d.note ? ' · ' + esc(d.note) : '') + '</div>' +
+      (d.done ? '' : codeLine(d, t.id, j))).join('');
+    return '<div class="task"><div class="top"><div class="grow">' +
+      (t.order ? '<div class="meta">№ ' + esc(t.order) + '</div>' : '') +
+      '<div class="addr">📦 ' + esc(t.a.addr) + hrs + (t.picked ? ' <span class="pill g">забрано</span>' : '') + '</div>' +
+      delsHtml +
+      '<div class="meta" style="margin-top:4px">' + rub(t.pay) + (t.bonus > 0 ? ' + бонус ' + rub(t.bonus) : '') + ' · ' + meta + '</div>' +
+      (t.bonus > 0 && t.bookedAt ? '<div class="meta">' + bookMeta(t) + '</div>' : '') +
+      '<div style="margin-top:6px"><button class="sec sm" data-lim="' + t.id + '">⏱ лимит бонуса: ' + limitOf(t) + ' мин</button> ' +
+      '<button class="sec sm" data-book="' + t.id + '">🕒 бронь</button>' +
+      (t.picked ? ' <button class="sec sm" data-unpick="' + t.id + '">не забрано</button>' : '') + '</div></div>' +
+      '<div style="text-align:right">' + badge + '<br>' +
+      '<button class="sec sm" style="margin-top:6px" data-del="' + t.id + '">✕</button></div></div>' +
+      (bad.length ? '<div style="margin-top:6px">' + bad.map(w => '<button class="sec sm" data-fix="' + t.id + ':' + w + '">Исправить ' +
+        (w === 'A' ? 'пункт А' : 'адрес ' + (+w.slice(1) + 1)) + '</button> ').join('') + '</div>' : '') +
+      '</div>';
+  }).join('') : '<div class="meta">Пока пусто.</div>';
+  $('pvz').innerHTML = S.places.map(p => '<option value="' + esc(p) + '">').join('');
+}
+function renderStart(){
+  $('startInfo').textContent = S.start
+    ? 'Старт: ' + S.start.lat.toFixed(5) + ', ' + S.start.lon.toFixed(5)
+    : 'Старт не задан: нажми 📍 или введи адрес.';
+}
+function renderResult(r, chosen, road, note, totalLive){
+  const el = $('result'), st = S.settings;
+  if(!r){ el.innerHTML = '<div class="msg warn">Ни одна цепочка не укладывается в лимит времени выезда. Увеличь лимит в настройках.</div>'; return; }
+  const good = r.rate >= st.minHour;
+  let html = '';
+  if(!road) html += '<div class="msg warn">Нет связи с сервисом маршрутов: расстояния приблизительные (по прямой с поправкой).</div>';
+  html += '<div class="sum">' +
+    '<div>Заданий<b>' + r.tasksN + '</b></div>' +
+    '<div>Адресов доставки<b>' + r.delN + '</b></div>' +
+    '<div>Путь по дорогам<b>' + r.dist.toFixed(1) + ' км</b></div>' +
+    '<div>Время<b>' + fmtMin(r.minutes) + '</b></div>' +
+    '<div>Оплата<b>' + rub(r.pay) + '</b></div>' +
+    '<div>Бонусы за скорость<b>' + rub(r.bonus) + '</b></div>' +
+    '<div>Прибыль<b>' + rub(r.profit) + '</b></div>' +
+    '<div>В час<b style="color:var(--' + (good ? 'ok' : 'bad') + ')">' + rub(r.rate) + '</b></div></div>' +
+    '<div class="msg">' + (good ? 'Выше' : 'Ниже') + ' твоей цели ' + rub(st.minHour) + '/час.' +
+    (r.tasksN < totalLive ? ' Не вошло в маршрут заданий: ' + (totalLive - r.tasksN) + ' (невыгодно или не по пути).' : '') +
+    (note ? ' ' + esc(note) : '') + '</div>';
+  const stops = [], now = Date.now();
+  r.steps.forEach((s, i) => {
+    const nd = s.nd, it = chosen[nd.task], t = it.t, isA = nd.kind === 0;
+    const pt = isA ? t.a : t.dels[nd.del];
+    const d = isA ? null : t.dels[nd.del];
+    const eta = new Date(now + s.arrive * 60000);
+    let warnTxt = '';
+    if(isA && t.a.hours){
+      const em = eta.getHours() * 60 + eta.getMinutes();
+      if(em < t.a.hours[0]) warnTxt = ' · <span class="warn">⚠ ПВЗ откроется в ' + fmtHM(t.a.hours[0]) + '</span>';
+      else if(em + s.service > t.a.hours[1]) warnTxt = ' · <span class="warn">⚠ ПВЗ закрывается в ' + fmtHM(t.a.hours[1]) + '</span>';
+    }
+    stops.push({type: isA ? 'A' : 'B', addr: pt.addr, lat: pt.lat, lon: pt.lon, taskId: t.id, delIdx: isA ? -1 : nd.del,
+                dtype: d ? d.type : null, items: isA ? itemsOf(t) : (d.items || 1), note: d ? d.note : '', order: t.order});
+    const cs = isA ? [] : codesFor(pt.addr);
+    html += '<div class="step"><div class="num ' + (isA ? 'A' : 'B') + '">' + (i + 1) + '</div><div class="grow">' +
+      '<div class="addr">' + (isA ? '📦 Забрать: ' : '🏠 Доставить: ') + esc(pt.addr) + (!isA && d.items > 1 ? ' ×' + d.items : '') + '</div>' +
+      '<div class="meta">' + s.leg.toFixed(1) + ' км · ' + Math.round(s.lt) + ' мин · к ' + fmtClock(eta) +
+      (isA ? (t.order ? ' · № ' + esc(t.order) : '') : ' · ' + TYPE_LABEL[d.type || 'paid']) +
+      ' · в машине заданий: ' + s.open + warnTxt + '</div>' +
+      (cs.length ? '<div class="meta">🔑 ' + codeHtml(cs) + '</div>' : '') +
+      (s.bonusInfo ? bonusHtml(s.bonusInfo) : '') +
+      '</div></div>';
+  });
+  html += '<button class="big" id="btnGo">Поехали</button>';
+  el.innerHTML = html;
+  $('btnGo').onclick = () => { S.run = {stops, idx: 0, t0: Date.now()}; save(); renderRun(); window.scrollTo({top: 0, behavior: 'smooth'}); };
+}
+function renderRun(){
+  const box = $('runBox');
+  if(!S.run){ box.innerHTML = ''; return; }
+  const run = S.run, s = run.stops[run.idx];
+  box.innerHTML = '<div class="card run"><h2>Поездка: шаг ' + (run.idx + 1) + ' из ' + run.stops.length + '</h2>' +
+    '<div class="addr">' + (s.type === 'A' ? '📦 Забрать: ' : '🏠 Доставить: ') + esc(s.addr) + '</div>' + runExtra(s) +
+    '<div class="meta" id="bonusLine"></div>' +
+    '<a class="btn big" style="display:block" href="' + dgisNav(s) + '">Навигация в 2ГИС</a>' +
+    '<div class="row" style="margin-top:8px"><button class="sec" id="btnDone">Готово, дальше</button>' +
+    '<button class="sec" id="btnStop">Закончить</button></div>' +
+    '<div class="msg">Если приложение 2ГИС не открылось, <a href="' + dgisWeb(s) + '">откроется веб-версия</a>.</div></div>';
+  const rc = $('btnRunCode');
+  if(rc) rc.onclick = async () => { await quickCode({addr: s.addr, lat: s.lat, lon: s.lon}); };
+  $('btnDone').onclick = () => {
+    S.start = {lat: s.lat, lon: s.lon}; solo = {};
+    const t = S.tasks.find(x => String(x.id) === String(s.taskId));
+    if(t){
+      if(s.type === 'A') t.picked = true;
+      else {
+        const d = t.dels[s.delIdx]; if(d) d.done = true;
+        if(t.dels.every(x => x.done)){
+          const got = (t.bonus > 0 && ageMin(t) <= limitOf(t)) ? t.bonus : 0;
+          S.done.push({ts: Date.now(), pay: t.pay + got});
+          S.tasks = S.tasks.filter(x => x !== t);
+        }
+      }
+    }
+    run.idx++;
+    if(run.idx >= run.stops.length) S.run = null;
+    save(); fullRender();
+  };
+  $('btnStop').onclick = () => { S.run = null; save(); renderRun(); };
+  updateBonusLine();
+}
+function updateBonusLine(){
+  const el = $('bonusLine'); if(!el || !S.run) return;
+  const s = S.run.stops[S.run.idx];
+  const t = S.tasks.find(x => String(x.id) === String(s.taskId));
+  if(!t || !(t.bonus > 0)){ el.textContent = ''; return; }
+  const left = limitOf(t) - ageMin(t);
+  el.textContent = left > 0 ? '⏱ Бонус ' + rub(t.bonus) + ': осталось ' + Math.floor(left) + ' мин' : '⏱ Срок бонуса вышел';
+}
+setInterval(updateBonusLine, 15000);
+setInterval(renderList, 60000);
+function render(){ renderList(); renderStart(); renderToday(); renderCodes(); renderNear(true); }
+function fullRender(){ render(); renderRun(); if(!S.run) $('result').innerHTML = ''; }
+
+/* ---------- домофоны ----------
+   Код привязан к дому. Квартира, подъезд и этаж из адреса отбрасываются, поэтому код находится
+   по любому заданию на этот дом. Когда ты ближе 200 м к дому из списка заданий или из сохранённых,
+   код появляется сверху страницы. */
+function stripApt(a){
+  return String(a).replace(/[,;]?\s*(?:кв(?:артира)?|подъезд|под|эт(?:аж)?|оф(?:ис)?)\.?\s*№?\s*\d+.*$/i, '').replace(/[\s,;]+$/, '').trim();
+}
+function houseKey(addr){
+  let s = stripApt(addr).toLowerCase().replace(/ё/g, 'е');
+  const city = (S.settings.city || '').toLowerCase().replace(/ё/g, 'е');
+  if(city) s = s.split(city).join(' ');
+  s = s.replace(/(\d)\s+([а-я])(?![а-я])/g, '$1$2');
+  const W = '[^а-яa-z0-9]';
+  s = s.replace(new RegExp('(^|' + W + ')(?:улица|ул|проспект|пр-?т|просп|переулок|пер|бульвар|б-?р|шоссе|ш|дом|д|город|г|проезд|микрорайон|мкр|квартал)(?=' + W + '|$)', 'g'), '$1 ');
+  s = s.replace(/корпус|корп/g, 'к').replace(/[^а-яa-z0-9\/]+/g, ' ').trim();
+  return s.replace(/(\d)\s*к\s*(\d)/g, '$1к$2');
+}
+function codesFor(addr){ const k = houseKey(addr); return k ? S.codes.filter(c => c.key === k) : []; }
+async function addCode(addr, code, note, pt){
+  addr = stripApt((addr || '').trim()); code = (code || '').trim();
+  if(!addr || !code) return false;
+  const g = pt || await geocode(addr);
+  S.codes.push({id: Date.now() + Math.random(), addr, key: houseKey(addr), lat: g ? g.lat : null, lon: g ? g.lon : null, code, note: (note || '').trim()});
+  save();
+  return true;
+}
+async function quickCode(pt){
+  const house = stripApt(pt.addr);
+  const code = prompt('Код домофона для «' + house + '»:');
+  if(!code || !code.trim()) return;
+  const note = prompt('Примечание (подъезд, этаж). Можно оставить пустым:', '') || '';
+  await addCode(house, code, note, pt.lat != null ? {lat: pt.lat, lon: pt.lon} : null);
+  render(); renderRun();
+}
+const codeHtml = cs => cs.map(c => '<b>' + esc(c.code) + '</b>' + (c.note ? ' (' + esc(c.note) + ')' : '')).join('; ');
+function runExtra(s){
+  if(s.type === 'A'){
+    return '<div class="meta" style="margin-top:4px">' + (s.order ? '№ ' + esc(s.order) + ' · ' : '') + 'посылок: ' + s.items + '</div>';
+  }
+  const hint = {door: '🚪 Оставить у двери', paid: '📷 Передать заказ и сфотографировать дверь', post: '💳 Принять оплату от клиента'}[s.dtype || 'paid'];
+  const cs = codesFor(s.addr);
+  return '<div class="meta" style="margin-top:4px">' + hint + (s.items > 1 ? ' · посылок: ' + s.items : '') + (s.note ? ' · ' + esc(s.note) : '') + '</div>' +
+    (cs.length ? '<div style="margin-top:6px;font-size:20px">🔑 ' + codeHtml(cs) + '</div>'
+               : '<button class="sec sm" id="btnRunCode" style="margin-top:6px">🔑 Добавить код домофона</button>');
+}
+function renderCodes(){
+  const q = $('codeSearch').value.trim().toLowerCase();
+  const arr = S.codes.filter(c => !q || c.addr.toLowerCase().includes(q) || c.code.toLowerCase().includes(q) || (c.note || '').toLowerCase().includes(q));
+  $('codeCnt').textContent = S.codes.length ? '(' + S.codes.length + ')' : '';
+  $('codeList').innerHTML = arr.length ? arr.map(c =>
+    '<div class="task"><div class="top"><div class="grow"><div class="addr">' + esc(c.addr) + '</div>' +
+    '<div style="font-size:20px;font-weight:700">🔑 ' + esc(c.code) + '</div>' +
+    (c.note ? '<div class="meta">' + esc(c.note) + '</div>' : '') + '</div>' +
+    '<div><button class="sec sm" data-cedit="' + c.id + '">✎</button> <button class="sec sm" data-cdel="' + c.id + '">✕</button></div></div></div>'
+  ).join('') : '<div class="meta">' + (S.codes.length ? 'Ничего не найдено.' : 'Кодов пока нет.') + '</div>';
+  const addrs = [];
+  S.tasks.forEach(t => t.dels.forEach(d => addrs.push(stripApt(d.addr))));
+  $('bAddrs').innerHTML = [...new Set(addrs)].map(a => '<option value="' + esc(a) + '">').join('');
+}
+let curPos = null, nearSig = '';
+function renderNear(force){
+  const box = $('nearBox');
+  if(!curPos){ box.innerHTML = ''; return; }
+  const R = 0.2, items = [], used = new Set();
+  S.tasks.forEach(t => t.dels.forEach((dl, j) => {
+    if(dl.done || dl.lat == null) return;
+    const dist = hav(curPos, dl); if(dist > R) return;
+    const key = houseKey(dl.addr); if(used.has(key)) return;
+    used.add(key);
+    items.push({addr: dl.addr, cs: codesFor(dl.addr), ref: t.id + ':' + j, d: dist});
+  }));
+  S.codes.forEach(c => {
+    if(c.lat == null || used.has(c.key)) return;
+    const dist = hav(curPos, c); if(dist > R) return;
+    used.add(c.key);
+    items.push({addr: c.addr, cs: codesFor(c.addr), ref: null, d: dist});
+  });
+  items.sort((x, y) => x.d - y.d);
+  const sig = items.map(i => i.addr + '|' + i.cs.map(c => c.id).join(',')).join('#');
+  if(!force && sig === nearSig) return;
+  nearSig = sig;
+  box.innerHTML = items.length ? '<div class="card run"><h2>📍 Рядом с адресом</h2>' + items.map(i =>
+    '<div style="margin-bottom:8px"><div class="addr">' + esc(stripApt(i.addr)) + ' <span class="meta">(' + Math.round(i.d * 1000) + ' м)</span></div>' +
+    (i.cs.length ? '<div style="font-size:22px;font-weight:700">🔑 ' + codeHtml(i.cs) + '</div>'
+                 : (i.ref ? '<button class="sec sm" data-code="' + i.ref + '">🔑 Добавить код домофона</button>' : '')) + '</div>'
+  ).join('') + '</div>' : '';
+}
+function startWatch(){
+  if(!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(
+    p => { curPos = {lat: p.coords.latitude, lon: p.coords.longitude}; renderNear(false); },
+    () => {}, {enableHighAccuracy: true, maximumAge: 5000});
+}
+function delByRef(ref){
+  const [id, j] = String(ref).split(':');
+  const t = S.tasks.find(x => String(x.id) === id);
+  return t ? t.dels[+j] : null;
+}
+$('nearBox').onclick = async e => {
+  const ref = e.target.dataset && e.target.dataset.code;
+  if(!ref) return;
+  const d = delByRef(ref);
+  if(d) await quickCode(d);
+};
+$('codeSearch').oninput = renderCodes;
+$('btnCodeAdd').onclick = async () => {
+  const ok = await addCode($('codeAddr').value, $('codeVal').value, $('codeNote').value);
+  $('codeInfo').textContent = ok ? 'Сохранено.' : 'Заполни адрес и код.';
+  if(ok){ $('codeAddr').value = ''; $('codeVal').value = ''; $('codeNote').value = ''; render(); renderRun(); }
+};
+$('codeList').onclick = e => {
+  const del = e.target.dataset && e.target.dataset.cdel, ed = e.target.dataset && e.target.dataset.cedit;
+  if(del){
+    if(confirm('Удалить этот код?')){ S.codes = S.codes.filter(c => String(c.id) !== del); save(); render(); renderRun(); }
+  } else if(ed){
+    const c = S.codes.find(x => String(x.id) === ed); if(!c) return;
+    const v = prompt('Код:', c.code);
+    if(v !== null && v.trim()){
+      c.code = v.trim();
+      const n = prompt('Примечание:', c.note || '');
+      if(n !== null) c.note = n.trim();
+      save(); render(); renderRun();
+    }
+  }
+};
+$('btnCodeExport').onclick = async () => {
+  const json = JSON.stringify(S.codes);
+  try{ await navigator.clipboard.writeText(json); $('codeInfo').textContent = 'Копия в буфере обмена. Вставь её, например, в Заметки.'; }
+  catch(e){ $('codeBackup').value = json; $('codeInfo').textContent = 'Скопируй текст из поля ниже и сохрани его.'; }
+};
+$('btnCodeImport').onclick = () => {
+  try{
+    const arr = JSON.parse($('codeBackup').value);
+    if(!Array.isArray(arr)) throw 0;
+    let n = 0;
+    arr.forEach(c => {
+      if(c && c.addr && c.code && !S.codes.some(x => x.key === houseKey(c.addr) && x.code === String(c.code))){
+        S.codes.push({id: Date.now() + Math.random(), addr: String(c.addr), key: houseKey(c.addr),
+          lat: c.lat != null ? c.lat : null, lon: c.lon != null ? c.lon : null, code: String(c.code), note: String(c.note || '')});
+        n++;
+      }
+    });
+    save(); render(); $('codeInfo').textContent = 'Загружено кодов: ' + n;
+  }catch(e){ $('codeInfo').textContent = 'Не получилось прочитать копию.'; }
+};
+
+/* ---------- настройки ---------- */
+const SET_IDS = ['city','cons','fuelPrice','wear','traffic','defBonus','limitSolo','limitBig','perItem','stopA','stopDoor','stopPaid','stopPost','cap','maxHours','minKm','minHour','mode','speed','detour','key','autoAdd','autoCalc'];
+const TEXT_IDS = ['city','mode','key','autoAdd','autoCalc'];
+function fillSettings(){
+  SET_IDS.forEach(k => $('s_' + k).value = S.settings[k]);
+  $('costKm').textContent = 'Расход на километр: ' + fuelPerKm().toFixed(1) + ' ₽ (топливо плюс износ).';
+}
+function readSettings(){
+  SET_IDS.forEach(k => {
+    const el = $('s_' + k);
+    const v = parseFloat(el.value);
+    S.settings[k] = TEXT_IDS.includes(k) ? el.value.trim() : (isNaN(v) ? DEF[k] : v);
+  });
+  S.settings.cap = Math.max(1, Math.round(S.settings.cap));
+  save(); fillSettings(); render();
+}
+
+/* ---------- события ---------- */
+function locateNow(){
+  return new Promise(res => {
+    if(!navigator.geolocation){ res(false); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => { S.start = {lat: p.coords.latitude, lon: p.coords.longitude}; solo = {}; save(); render(); res(true); },
+      () => res(false), {enableHighAccuracy: true, timeout: 10000, maximumAge: 30000});
+  });
+}
+function autoLocate(){ if(!S.run && !manualStart) locateNow(); }
+document.addEventListener('visibilitychange', () => { if(!document.hidden) autoLocate(); });
+$('btnGeo').onclick = () => {
+  manualStart = false;
+  if(!navigator.geolocation){ $('startInfo').textContent = 'Геолокация недоступна.'; return; }
+  $('startInfo').textContent = 'Определяю положение…';
+  navigator.geolocation.getCurrentPosition(
+    p => { S.start = {lat: p.coords.latitude, lon: p.coords.longitude}; solo = {}; save(); render(); },
+    () => { $('startInfo').textContent = 'Нет доступа к геолокации. Разреши её для Safari или введи адрес.'; },
+    {enableHighAccuracy: true, timeout: 15000});
+};
+$('startAddr').addEventListener('change', async e => {
+  const q = e.target.value.trim(); if(!q) return;
+  $('startInfo').textContent = 'Ищу адрес…';
+  const g = await geocode(q);
+  if(g){ manualStart = true; S.start = {lat: g.lat, lon: g.lon}; solo = {}; save(); render(); } else $('startInfo').textContent = 'Адрес не найден.';
+});
+function bulkMsg(res){
+  let added = 0, dup = 0, merged = 0, bad = 0;
+  res.forEach(r => {
+    if(!r) return;
+    if(r.dup){ if(r.added){ merged += r.added; } else dup++; }
+    else added++;
+    if(!r.okA || !r.okB) bad++;
+  });
+  return (added ? 'Добавлено заданий: ' + added + '. ' : '') + (merged ? 'Дописано адресов: ' + merged + '. ' : '') +
+         (dup ? 'Уже было в списке: ' + dup + '. ' : '') + (bad ? 'Адрес не найден у ' + bad + ' (нажми «Исправить» в списке).' : '');
+}
+async function addMany(tasks, infoEl){
+  const res = [];
+  for(let i = 0; i < tasks.length; i++){
+    infoEl.textContent = 'Ищу адреса: ' + (i + 1) + ' из ' + tasks.length + '…';
+    res.push(await addTask(tasks[i]));
+  }
+  infoEl.textContent = bulkMsg(res) || 'Ничего не добавлено.';
+  solo = {}; render();
+  return res.some(r => r && (!r.dup || r.added));
+}
+$('btnAdd').onclick = async () => {
+  const pay = parseFloat($('pay').value.replace(',', '.'));
+  const dels = $('addrB').value.split('|').map(x => x.trim()).filter(Boolean).map(a => ({addr: a, items: 1, type: $('taskType').value}));
+  if(!$('addrA').value.trim() || !dels.length || !(pay > 0)){ $('addInfo').textContent = 'Заполни оба адреса и оплату.'; return; }
+  await addMany([{order: null, pay, bonus: S.settings.defBonus, a: {addr: $('addrA').value.trim()}, dels, full: false}], $('addInfo'));
+  $('addrA').value = ''; $('addrB').value = ''; $('pay').value = '';
+};
+$('btnBulk').onclick = async () => {
+  const tasks = parseBulk($('bulk').value);
+  if(!tasks.length){ $('addInfo').textContent = 'Не распознал ни одной строки. Формат: А ; Б1 | Б2 ; оплата'; return; }
+  if(await addMany(tasks, $('addInfo'))) $('bulk').value = '';
+};
+
+/* ---------- импорт распознанного текста ----------
+   Разбор рассчитан на экран задания WB Курьер: сверху номер, цена, «Бонус за скорость», расстояние;
+   дальше «Заберите товары по адресу» с адресом ПВЗ и часами работы, затем «Доставки»: адреса,
+   у каждого «ДОСТАВИТЬ: N» (число посылок) и при необходимости «ПОСТОПЛАТА».
+   Если разбор что-то путает, править нужно только parseOCR и cleanAddr. */
+const PAY_RE = /(\d{1,3}(?:[\s ]\d{3})+|\d+)([.,]\d{1,2})?\s*(?:₽|руб|[РPр](?![а-яёa-z]))/;
+const HOURS_RE = /\(?\s*(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})\s*\)?/;
+const numFrom = m => parseFloat(m[1].replace(/[\s ]/g, '') + (m[2] ? '.' + m[2].slice(1) : ''));
+function cleanAddr(raw){
+  let s = String(raw).replace(/[*•]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const notes = [];
+  const pm = s.match(/,\s*под\.?\s+(.*)$/i);              // «под. Вход со 2 подъезда»
+  if(pm){ notes.push(pm[1].replace(/[\s,;:]+$/, '').trim()); s = s.slice(0, pm.index); }
+  s = s.replace(/,?\s*(?:кв(?:артира)?|оф(?:ис)?)\.?\s*\d+\S*/gi, m => { notes.push(m.replace(/^[\s,]+/, '')); return ''; });
+  s = s.replace(/^(?:россия|рф)\s*,\s*/i, '');
+  s = s.replace(/(^|[\s,])г\.?\s*ф\.?\s*з\.?\s*/i, '$1');
+  s = s.replace(/городской\s+округ\s+[^,]+,\s*/i, '');
+  const parts = s.split(',').map(x => x.trim()).filter(Boolean);
+  while(parts.length > 2 && /област|республик|край|округ|авт\.?\s*окр/i.test(parts[0])) parts.shift();
+  s = parts.join(', ');
+  s = s.replace(/^(?:г|город)\.?\s+/i, '');
+  s = s.replace(/,\s*д\.?\s*(?=\d)/gi, ', ');
+  s = s.replace(/\s+/g, ' ').replace(/[\s,;:]+$/, '').trim();
+  return {addr: s, note: notes.filter(Boolean).join(', ')};
+}
+function parseOCR(text){
+  const L = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const res = {kind: 'none', task: null, missing: []};
+  const iPick = L.findIndex(l => /заберит/i.test(l));
+  if(iPick < 0){
+    res.kind = /задани[яй]\s+в\s+пвз|автоназначен|геопозици/i.test(L.join(' ')) ? 'list' : 'none';
+    return res;
+  }
+  const head = L.slice(0, iPick);
+  let order = null, pay = null, bonus = 0; const skip = new Set();
+  for(const l of L){ const m = l.match(/№\s*(\d{6,})/); if(m){ order = m[1]; break; } }
+  head.forEach((l, i) => {
+    if(!/бонус/i.test(l)) return;
+    let m = l.match(PAY_RE);
+    if(!m && head[i + 1]){ m = head[i + 1].match(PAY_RE); if(m) skip.add(i + 1); }
+    if(m) bonus = numFrom(m);
+    skip.add(i);
+  });
+  if(!bonus){ const l = head.find(x => /^[+＋]/.test(x) && PAY_RE.test(x)); if(l) bonus = numFrom(l.match(PAY_RE)); }
+  for(let i = 0; i < head.length; i++){
+    if(skip.has(i) || /^[+＋]/.test(head[i])) continue;
+    const m = head[i].match(PAY_RE);
+    if(m){ pay = numFrom(m); break; }
+  }
+  // пункт выдачи
+  let iEnd = L.findIndex((l, i) => i > iPick && (/^маршрут/i.test(l) || /^доставки\s*$/i.test(l)));
+  if(iEnd < 0) iEnd = L.length;
+  let pk = L.slice(iPick + 1, iEnd).join(' ');
+  if(/по\s+адресу/i.test(L[iPick])){ const same = L[iPick].replace(/.*по\s+адресу\s*:?/i, '').trim(); if(same) pk = same + ' ' + pk; }
+  let hours = null;
+  const hm = pk.match(HOURS_RE);
+  if(hm){ hours = [+hm[1] * 60 + +hm[2], +hm[3] * 60 + +hm[4]]; pk = pk.replace(HOURS_RE, ' '); }
+  const pa = cleanAddr(pk);
+  // адреса доставки
+  const iD = L.findIndex((l, i) => i >= iEnd && /^доставки\s*$/i.test(l));
+  const region = iD >= 0 ? L.slice(iD + 1) : L.slice(iEnd);
+  const dels = []; let acc = [], doorFlag = false, postFlag = false;
+  for(let i = 0; i < region.length; i++){
+    const l = region[i];
+    if(/финальн\S*\s+стоимост|забронир|смахните/i.test(l)) break;
+    if(/^доставки(?![а-яё])/i.test(l)) continue;
+    const m = l.match(/доставить\s*[:：]?\s*(\d+)/i);
+    if(m){
+      const nxt = region[i + 1] || '';
+      let type = (postFlag || /постоплат/i.test(l)) ? 'post' : (doorFlag || /у\s*двери|бесконтакт/i.test(l)) ? 'door' : 'paid';
+      if(/^постоплат/i.test(nxt)){ type = 'post'; i++; }
+      else if(/^(?:оставить\s+)?у\s*двери|^бесконтакт/i.test(nxt)){ if(type === 'paid') type = 'door'; i++; }
+      const before = l.slice(0, m.index).trim(); if(before) acc.push(before);
+      const c = cleanAddr(acc.join(' '));
+      if(c.addr) dels.push({addr: c.addr, items: parseInt(m[1], 10) || 1, type, note: c.note});
+      acc = []; doorFlag = postFlag = false;
+    } else if(/^постоплат/i.test(l)){
+      if(!acc.length && dels.length) dels[dels.length - 1].type = 'post'; else postFlag = true;
+    } else if(/^(?:оставить\s+)?у\s*двери|^бесконтакт/i.test(l)){
+      if(!acc.length && dels.length){ if(dels[dels.length - 1].type === 'paid') dels[dels.length - 1].type = 'door'; } else doorFlag = true;
+    } else acc.push(l);
+  }
+  if(pay == null) res.missing.push('pay');
+  if(!pa.addr) res.missing.push('pickup');
+  if(!dels.length) res.missing.push('dels');
+  res.kind = 'task';
+  res.task = {order, pay, bonus, a: {addr: pa.addr, hours}, dels, full: true};
+  return res;
+}
+let pend = null;
+function renderPend(){
+  const box = $('importPreview');
+  if(!pend){ box.hidden = true; return; }
+  const t = pend; box.hidden = false;
+  $('importList').innerHTML = '<div class="task">' +
+    '<div class="meta">' + (t.order ? '№ ' + esc(t.order) + ' · ' : '') +
+    (t.pay > 0 ? rub(t.pay) : '<span class="warn">оплата не найдена</span>') + (t.bonus ? ' + бонус ' + rub(t.bonus) : '') + '</div>' +
+    '<div class="addr">📦 ' + esc(t.a.addr) + (t.a.hours ? ' <span class="meta">(' + fmtHM(t.a.hours[0]) + '–' + fmtHM(t.a.hours[1]) + ')</span>' : '') + '</div>' +
+    t.dels.map(d => '<div class="addr">🏠 ' + esc(d.addr) + (d.items > 1 ? ' ×' + d.items : '') + '</div>' +
+      '<div class="meta">' + TYPE_LABEL[d.type] + (d.note ? ' · ' + esc(d.note) : '') + '</div>').join('') +
+    (t.pay > 0 ? '' : '<input id="pendPay" type="number" inputmode="decimal" placeholder="Оплата, ₽ (она вверху экрана задания)">') +
+    '</div>';
+}
+async function addPend(){
+  if(!pend) return;
+  const info = $('importInfo');
+  const pi = $('pendPay');
+  if(!(pend.pay > 0) && pi) pend.pay = parseFloat(String(pi.value).replace(',', '.'));
+  if(!(pend.pay > 0)){ info.innerHTML = '<span class="warn">Впиши оплату: она нужна для расчёта.</span>'; return; }
+  const tk = pend; pend = null; renderPend();
+  const ok = await addMany([tk], info);
+  $('importText').value = '';
+  if(ok && S.settings.autoCalc === 'yes') calc();
+}
+async function doImport(text){
+  const info = $('importInfo');
+  $('importText').value = text;
+  const r = parseOCR(text);
+  pend = null; renderPend();
+  if(r.kind === 'list'){
+    info.innerHTML = '<span class="warn">Это список или карта.</span> Открой нужное задание (где есть «Заберите товары по адресу» и «Доставки») и повтори.';
+    return;
+  }
+  if(r.kind === 'none'){
+    info.innerHTML = '<span class="warn">Не нашёл задание на экране.</span> Открой «Распознанный текст» ниже и проверь, что там есть «Заберите товары по адресу».';
+    return;
+  }
+  const mp = r.missing.filter(x => x !== 'pay');
+  if(mp.length){
+    info.innerHTML = '<span class="warn">Не вижу ' + (mp.includes('pickup') ? 'адрес ПВЗ' : 'адреса доставки') + '.</span> Прокрути экран так, чтобы были видны «Заберите товары» и «Доставки», и повтори. Адреса допишутся к тому же заданию.';
+    return;
+  }
+  pend = r.task; renderPend();
+  if(S.settings.autoAdd === 'yes' && pend.pay > 0){ await addPend(); return; }
+  info.textContent = 'Найдено задание: адресов доставки ' + pend.dels.length + '. Проверь и добавь.' + (pend.pay > 0 ? '' : ' Цены не видно: впиши её ниже.');
+}
+$('btnPaste').onclick = async () => {
+  try{
+    const t = await navigator.clipboard.readText();
+    if(!t.trim()){ $('importInfo').textContent = 'Буфер пуст.'; return; }
+    doImport(t);
+  }catch(e){
+    $('importInfo').textContent = 'Не удалось прочитать буфер. Вставь текст вручную в поле «Распознанный текст» ниже и нажми «Распознать заново».';
+  }
+};
+$('btnParse').onclick = () => doImport($('importText').value);
+$('btnImportAdd').onclick = addPend;
+$('btnImportCancel').onclick = () => { pend = null; renderPend(); $('importInfo').textContent = 'Отменено.'; };
+function handleHash(){
+  const h = location.hash;
+  if(h.startsWith('#t=')){
+    let t = h.slice(3);
+    try{ t = decodeURIComponent(t); }catch(e){}
+    history.replaceState(null, '', location.pathname + location.search);
+    if(t.trim()) doImport(t);
+  } else if(h === '#paste'){
+    history.replaceState(null, '', location.pathname + location.search);
+    $('importInfo').textContent = 'Текст скопирован. Нажми «Вставить из буфера».';
+  }
+}
+$('list').onclick = async e => {
+  const ds = e.target.dataset || {};
+  if(ds.del){
+    if(S.run && S.run.stops.some(x => String(x.taskId) === ds.del)) S.run = null;
+    S.tasks = S.tasks.filter(t => String(t.id) !== ds.del);
+    save(); fullRender(); return;
+  }
+  if(ds.lim){
+    const t = S.tasks.find(x => String(x.id) === ds.lim); if(!t) return;
+    t.limit = limitOf(t) === S.settings.limitSolo ? S.settings.limitBig : S.settings.limitSolo;
+    solo = {}; save(); render(); return;
+  }
+  if(ds.book){
+    const t = S.tasks.find(x => String(x.id) === ds.book); if(!t) return;
+    const v = prompt('Сколько минут назад ты забронировал это задание? (0 = только что)', String(Math.round(ageMin(t))));
+    if(v === null) return;
+    t.bookedAt = Date.now() - Math.max(0, parseFloat(String(v).replace(',', '.')) || 0) * 60000;
+    solo = {}; save(); render(); return;
+  }
+  if(ds.unpick){
+    const t = S.tasks.find(x => String(x.id) === ds.unpick); if(!t) return;
+    t.picked = false; solo = {}; save(); render(); return;
+  }
+  if(ds.code){ const d = delByRef(ds.code); if(d) await quickCode(d); return; }
+  if(ds.fix){
+    const [id, w] = ds.fix.split(':');
+    const t = S.tasks.find(x => String(x.id) === id); if(!t) return;
+    const pt = w === 'A' ? t.a : t.dels[+w.slice(1)];
+    const v = prompt('Новый адрес или координаты (широта, долгота):', pt.addr);
+    if(!v) return;
+    const g = await geocode(v);
+    if(g){ pt.addr = v.replace(/^!/, ''); pt.lat = g.lat; pt.lon = g.lon; solo = {}; save(); render(); }
+    else alert('Адрес не найден.');
+  }
+};
+$('btnClear').onclick = () => {
+  if(confirm('Удалить все задания?')){ S.tasks = []; S.run = null; solo = {}; save(); fullRender(); }
+};
+$('btnCalc').onclick = calc;
+SET_IDS.forEach(k => $('s_' + k).addEventListener('change', readSettings));
+
+load(); fillSettings(); render(); renderRun();
+$('shortcutUrl').value = location.origin + location.pathname + '#t=';
+handleHash();
+autoLocate();
+startWatch();
+</script>
+</body>
+</html>
